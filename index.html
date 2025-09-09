@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Three.js GLTF Viewer</title>
+    <!-- Basic styling for a full-screen, white background -->
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #ffffff; /* Set to white */
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <!-- 
+      Using an import map to make it easier to reference Three.js modules.
+      This avoids needing a build step and keeps the code clean.
+    -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <!-- The main script for the 3D scene -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+        // 1. Core Three.js components: Scene, Camera, Renderer
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xffffff); // Set scene background to white
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(1, 1, 5); // Start with a generic camera position
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        // renderer.shadowMap.enabled = false; // Shadows are not needed without a ground plane
+        document.body.appendChild(renderer.domElement);
+
+        // 2. Lighting - Diffused setup for a clean look
+        // Ambient light illuminates all parts of the model evenly.
+        const ambientLight = new THREE.AmbientLight(0xffffff, 1.0);
+        scene.add(ambientLight);
+        // Directional light adds highlights and definition to the model.
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5);
+        directionalLight.position.set(5, 10, 7.5);
+        scene.add(directionalLight);
+        // A second directional light from another angle to fill in any dark spots.
+        const fillLight = new THREE.DirectionalLight(0xffffff, 0.5);
+        fillLight.position.set(-5, -5, -5);
+        scene.add(fillLight);
+
+
+        // NOTE: The ground plane has been completely removed.
+
+
+        // 3. OrbitControls for user interaction and automatic spinning
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        
+        // --- Auto-rotation setup ---
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.7;
+
+        // 4. Load the 3D model (GLTF format)
+        const loader = new GLTFLoader();
+        loader.load(
+            // IMPORTANT: Replace this with the path to your 'putter2.glb' file
+            'putter2.glb',
+            // --- onLoad callback (triggers when model loads successfully) ---
+            function (gltf) {
+                console.log('Success: Model loaded!', gltf);
+                const model = gltf.scene;
+
+                // --- Manual Camera Position Set ---
+                // These values were obtained using the logCameraState() function.
+                camera.position.set(0.08896462031425531, 0.11165118580984433, -0.19215832343265185);
+                controls.target.set(0, 0, 0);
+
+                /*
+                // --- Automatic Camera Framing and Model Centering (Now Disabled) ---
+                const box = new THREE.Box3().setFromObject(model);
+                const size = box.getSize(new THREE.Vector3());
+                const center = box.getCenter(new THREE.Vector3());
+                
+                console.log('Model bounding box size:', size);
+                console.log('Model bounding box center:', center);
+
+                model.position.sub(center); // Center the model
+
+                // Adjust camera to fit the model
+                const maxSize = Math.max(size.x, size.y, size.z);
+                const fitHeightDistance = maxSize / (2 * Math.tan(camera.fov * Math.PI / 360));
+                const fitWidthDistance = fitHeightDistance / camera.aspect;
+                const distance = 0.8 * Math.max(fitHeightDistance, fitWidthDistance);
+
+                camera.position.z = distance;
+                camera.position.y = distance * 0.5;
+
+                controls.target.copy(model.position);
+                controls.update();
+                */
+
+                scene.add(model);
+            },
+            // --- onProgress callback (triggers during loading) ---
+            function (xhr) {
+                console.log('Loading progress: ' + (xhr.loaded / xhr.total * 100) + '% loaded');
+            },
+            // --- onError callback (triggers if there's an error) ---
+            function (error) {
+                console.error('An error happened while loading the model:', error);
+            }
+        );
+
+        // 5. Interaction logic to pause and resume auto-rotation
+        let interactionTimeout;
+
+        function onInteractionStart() {
+            controls.autoRotate = false;
+            clearTimeout(interactionTimeout);
+        }
+
+        function onInteractionEnd() {
+            interactionTimeout = setTimeout(() => {
+                controls.reset();
+                controls.autoRotate = true;
+            }, 5000);
+        }
+
+        controls.addEventListener('start', onInteractionStart);
+        controls.addEventListener('end', onInteractionEnd);
+
+        // 6. Animation Loop
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update(); 
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // 7. Handle window resizing
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // 8. New helper function to log camera state to the console
+        window.logCameraState = function() {
+            console.log("--- Current Camera State ---");
+            console.log("Copy these lines into your script to set this as the default view.");
+            console.log(`camera.position.set(${camera.position.x}, ${camera.position.y}, ${camera.position.z});`);
+            console.log(`controls.target.set(${controls.target.x}, ${controls.target.y}, ${controls.target.z});`);
+            console.log("----------------------------");
+        };
+
+    </script>
+</body>
+</html>
+
